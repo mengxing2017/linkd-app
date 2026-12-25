@@ -1,8 +1,8 @@
 # 屏联（LinkDisplay）桌面客户端
 
-这是 `DEV-01` 的 Rust 工程骨架。`desktop/` 是 GPUI 界面与应用装配入口，Cargo package 为 `linkd-desktop`，可执行文件为 `linkdisplay`（Windows 为 `linkdisplay.exe`）。源码目录可改名，不影响启动命令。
+`desktop/` 是 GPUI 界面与应用装配入口，Cargo package 为 `linkd-desktop`，可执行文件为 `linkdisplay`（Windows 为 `linkdisplay.exe`）。`session-core/` 是 `DEV-02` 的纯 Rust 会话核心，不依赖 GPUI 或平台库。
 
-启动只打开本地预览窗口。不查找设备、不监听局域网、不请求提权，也不修改防火墙。会话核心和 SQLite 分别留给 `DEV-02`、`DEV-03`；媒体试验留给 `DEV-04`，当前不需要 GStreamer，不生成应用数据库或测试业务数据。
+启动进入空闲的离线工作台。手输地址只用于进程内仿真，不查找设备、不监听局域网、不连接输入的地址，也不采集屏幕、注入输入、同步剪贴板或修改防火墙。界面中的镜像是合成测试帧。SQLite 和 GStreamer 分别留给 `DEV-03`、`DEV-04`。
 
 最低支持基线：Linux 为 **Ubuntu 20.04 LTS**，Windows 为 **Windows 10**。两端仍需在最低版本的干净环境验收；具体架构、系统构建号和功能支持以实测矩阵为准。
 
@@ -41,11 +41,19 @@ sh scripts/build-linux-release.sh
 ## 构建与验证
 
 ```sh
+cargo test --locked -p linkd-session-core
 cargo fmt --all -- --check
-cargo check --workspace
-cargo test --workspace
-cargo build --release -p linkd-desktop --bin linkdisplay
+cargo check --locked --workspace
+cargo test --locked --workspace
+cargo build --locked --release -p linkd-desktop --bin linkdisplay
 ```
+
+### DEV-02 离线演示
+
+1. 输入 `192.0.2.10`，选择正常场景，点击「开始仿真」。只接受单个 IPv4 或 IPv6 字面量，不接受主机名、端口或地址段。
+2. 点击「推进模拟事件」进入配对，再点击「本端确认」。继续推进，依次模拟对端确认和业务通道就绪；只有此时才进入已连接状态，所有能力仍为关闭。
+3. 点击「请求镜像授权」，再推进两次，分别模拟批准和镜像替身就绪。收到合成测试帧后可打开独立镜像接收窗；关闭接收窗会清空画面并停止观看，但保留会话。
+4. 重新授权后可重放旧帧，验证旧帧不会覆盖当前画面。断开后可重新提交地址；可用失败场景和重放控件验证拒绝、超时以及旧尝试事件不会恢复会话。
 
 ### Linux x86_64：构建选中了旧版 Rust
 
