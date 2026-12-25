@@ -2,7 +2,7 @@
 
 `desktop/` 是 GPUI 界面与应用装配入口，Cargo package 为 `linkd-desktop`，可执行文件为 `linkdisplay`（Windows 为 `linkdisplay.exe`）。`session-core/` 是 `DEV-02` 的纯 Rust 会话核心，不依赖 GPUI 或平台库。
 
-启动进入空闲的离线工作台。手输地址只用于进程内仿真，不查找设备、不监听局域网、不连接输入的地址，也不采集屏幕、注入输入、同步剪贴板或修改防火墙。界面中的镜像是合成测试帧。SQLite 和 GStreamer 分别留给 `DEV-03`、`DEV-04`。
+启动进入空闲的离线工作台。手输地址只用于进程内仿真，不查找设备、不监听局域网、不连接输入的地址，也不采集屏幕、注入输入、同步剪贴板或修改防火墙。界面中的镜像是合成测试帧。`adapters/sqlite/` 仅保存本地设置；GStreamer 留给 `DEV-04`。
 
 最低支持基线：Linux 为 **Ubuntu 20.04 LTS**，Windows 为 **Windows 10**。两端仍需在最低版本的干净环境验收；具体架构、系统构建号和功能支持以实测矩阵为准。
 
@@ -41,6 +41,7 @@ sh scripts/build-linux-release.sh
 ## 构建与验证
 
 ```sh
+cargo test --locked -p linkd-settings-sqlite
 cargo test --locked -p linkd-session-core
 cargo fmt --all -- --check
 cargo check --locked --workspace
@@ -54,6 +55,14 @@ cargo build --locked --release -p linkd-desktop --bin linkdisplay
 2. 点击「推进模拟事件」进入配对，再点击「本端确认」。继续推进，依次模拟对端确认和业务通道就绪；只有此时才进入已连接状态，所有能力仍为关闭。
 3. 点击「请求镜像授权」，再推进两次，分别模拟批准和镜像替身就绪。收到合成测试帧后可打开独立镜像接收窗；关闭接收窗会清空画面并停止观看，但保留会话。
 4. 重新授权后可重放旧帧，验证旧帧不会覆盖当前画面。断开后可重新提交地址；可用失败场景和重放控件验证拒绝、超时以及旧尝试事件不会恢复会话。
+
+### DEV-03 本地设置
+
+- Linux：`$XDG_DATA_HOME/LinkDisplay/settings.sqlite3`，未设置数据目录时默认 `~/.local/share/LinkDisplay/settings.sqlite3`。Windows：`%LOCALAPPDATA%\LinkDisplay\settings.sqlite3`。
+- SQLite 随客户端构建，无需单独安装 SQLite 服务或系统开发包。首启接收意图默认关闭，配对区的模拟对端默认在右侧。接收意图仅是一项偏好，不会启动监听。
+- 复演：滚动至「本地设置」，选择「对端在左」与「意图开启」，分别等待「已保存本次修改」。运行一次离线配对和镜像后退出并重启，确认偏好仍在、工作台处于空闲且无画面；下一次配对时模拟对端显示在左侧。
+- 遇到锁占用时先关闭其他使用该数据库的进程后重试。若数据库损坏、不可写或版本过高，设置区会提示，不会自动删除或重建。请保留原库，检查目录权限、可用空间，或改用兼容版本后重启；不要对真实用户数据库做故障注入。
+- 如果关闭接收意图时写入失败，本次仍不监听，但不能保证重启后意图仍显示关闭。请解决存储错误后再次选择「意图关闭」，确认已保存。
 
 ### Linux x86_64：构建选中了旧版 Rust
 
