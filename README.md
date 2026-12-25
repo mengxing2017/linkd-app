@@ -74,12 +74,20 @@ cargo build --locked --release -p linkd-desktop --bin linkdisplay
 ```sh
 cargo run --locked -p linkd-desktop --features media-lab --bin linkdisplay-media-lab -- --probe
 cargo run --locked -p linkd-desktop --features media-lab --bin linkdisplay-media-lab
-cargo test --locked -p linkd-desktop --features media-lab --bin linkdisplay-media-lab -- --ignored
+cargo test --locked -p linkd-desktop --features media-lab --bin linkdisplay-media-lab gst::tests -- --ignored
 ```
 
 `--probe` 不打开窗口，要求三帧 BGRA 720p30 测试图至少有一帧发生变化。图形复演：点击「开始试验」，播放 60 秒，最大化和还原并确认图案继续变化；点击「停止试验」应清空画面，待回收结束后可重启。另在播放中关窗并确认进程退出。窗口统计的是提交给 GPUI 的帧和待显帧替换数，不是屏幕实际帧率或媒体管线的总丢帧数。
 
-真实采集入口尚未启用。请先在目标机的普通用户图形会话中跑上述复演，再连续启停 10 轮；仅 `--probe` 通过不能作为开窗和呈现证据。若提示无法连接 X11 `:0`，请在可访问的目标机图形桌面终端重新运行，不要用提权或关闭 X11 访问控制来绕过。验收步骤见[合成预览补验与本机真实采集实施方案](../linkd-docs/report/local-capture-implementation-plan.md)。
+### 本机真实采集预览（Linux X11 实验入口）
+
+在普通用户的 X11 桌面中运行上述窗口版。真实采集使用 XComposite（至少 0.2），不依赖 GStreamer，也不采集桌面、其他应用或音频，不落盘、不联网。仅在显式确认后采集本实验生成的专用测试窗。Wayland 和 Windows 的真实采集入口会提示不支持；Ubuntu 20.04 X11 尚未实机验收。
+
+1. 停止合成模式。点击两次「生成专用测试窗」（第一次开窗后回到试验窗口），出现两种底色和标记。点击「选择并采集本机测试源」后先点「取消选源」，应保持无画面；再次选择并点击「确认采集测试窗 N」才出画面。
+2. 对比预览与所选窗口的标记和运动。用另一测试窗遮挡所选窗口，不应混入另一窗口的画面。拖动调整所选窗口大小，预览应跟随源尺寸等比缩放。
+3. 关闭源窗口、点击「停止试验」或播放中关闭试验窗口，分别检查预览清空、可重新选源或进程退出。记录首帧提交耗时，以及采集、归一化、替换待显帧和提交 UI 的计数。
+
+若提示无法连接 X11，请在可访问的桌面终端重新运行，不要用提权或关闭 X11 访问控制来绕过。如果提示缺少 XComposite 或不支持像素格式，实验不会回退到整屏采集。遮挡与缩放的协议集成测试在专用 X11 测试显示上运行：`cargo test --locked -p linkd-desktop --features media-lab --bin linkdisplay-media-lab composite_reads_selected_window_under_cover_and_after_resize -- --ignored`。完整验收范围见[实施方案](../linkd-docs/report/local-capture-implementation-plan.md)。
 
 ### Linux x86_64：构建选中了旧版 Rust
 
