@@ -2,7 +2,7 @@
 
 `desktop/` 是 GPUI 界面与应用装配入口，Cargo package 为 `linkd-desktop`，可执行文件为 `linkdisplay`（Windows 为 `linkdisplay.exe`）。`session-core/` 是 `DEV-02` 的纯 Rust 会话核心，不依赖 GPUI 或平台库。
 
-启动进入空闲的离线工作台。手输地址只用于进程内仿真，不查找设备、不监听局域网、不连接输入的地址，也不采集屏幕、注入输入、同步剪贴板或修改防火墙。界面中的镜像是合成测试帧。`adapters/sqlite/` 仅保存本地设置；GStreamer 留给 `DEV-04`。
+启动进入空闲的离线工作台。手输地址只用于进程内仿真，不查找设备、不监听局域网、不连接输入的地址，也不采集屏幕、注入输入、同步剪贴板或修改防火墙。界面中的镜像是合成测试帧。`adapters/sqlite/` 仅保存本地设置；GStreamer 只用于独立的 `DEV-04` 实验入口，默认 `linkdisplay` 不加载它。
 
 最低支持基线：Linux 为 **Ubuntu 20.04 LTS**，Windows 为 **Windows 10**。两端仍需在最低版本的干净环境验收；具体架构、系统构建号和功能支持以实测矩阵为准。
 
@@ -63,6 +63,23 @@ cargo build --locked --release -p linkd-desktop --bin linkdisplay
 - 复演：滚动至「本地设置」，选择「对端在左」与「意图开启」，分别等待「已保存本次修改」。运行一次离线配对和镜像后退出并重启，确认偏好仍在、工作台处于空闲且无画面；下一次配对时模拟对端显示在左侧。
 - 遇到锁占用时先关闭其他使用该数据库的进程后重试。若数据库损坏、不可写或版本过高，设置区会提示，不会自动删除或重建。请保留原库，检查目录权限、可用空间，或改用兼容版本后重启；不要对真实用户数据库做故障注入。
 - 如果关闭接收意图时写入失败，本次仍不监听，但不能保证重启后意图仍显示关闭。请解决存储错误后再次选择「意图关闭」，确认已保存。
+
+### DEV-04 单机合成媒体试验
+
+实验要求 GStreamer 1.16 或同主版本的较新运行时，以及提供 `videotestsrc`、`capsfilter` 和 `appsink` 的插件。运行库由实验按需加载，不需要 GStreamer 开发头文件或 `pkg-config` 条目；缺运行库或插件时只影响实验，不影响正常客户端。安装或更换运行时及插件后，请重新启动实验进程。1.16 是代码的 API 下限，不是已经实测通过的平台声明。
+
+- Ubuntu：使用本机发行版的 GStreamer 核心运行库、Plugins Base 运行库和插件（对应 `libgstreamer1.0-0`、`libgstreamer-plugins-base1.0-0`、`gstreamer1.0-plugins-base`）；图形实测使用可访问的 X11 桌面。
+- Windows：使用与实验同架构的 GStreamer MSVC 运行时，把 `LINKD_GSTREAMER_BIN` 设为其 `bin` 目录的绝对路径。使用可信的安装目录，保留同一套运行时的 DLL、插件目录及扫描器，不混用不同版本的文件。
+
+```sh
+cargo run --locked -p linkd-desktop --features media-lab --bin linkdisplay-media-lab -- --probe
+cargo run --locked -p linkd-desktop --features media-lab --bin linkdisplay-media-lab
+cargo test --locked -p linkd-desktop --features media-lab --bin linkdisplay-media-lab -- --ignored
+```
+
+`--probe` 不打开窗口，要求三帧 BGRA 720p30 测试图至少有一帧发生变化。图形复演：点击「开始试验」，播放 60 秒，最大化和还原并确认图案继续变化；点击「停止试验」应清空画面，待回收结束后可重启。另在播放中关窗并确认进程退出。窗口统计的是提交给 GPUI 的帧和待显帧替换数，不是屏幕实际帧率或媒体管线的总丢帧数。
+
+真实采集入口尚未启用。请先在目标机的普通用户图形会话中跑上述复演，再连续启停 10 轮；仅 `--probe` 通过不能作为开窗和呈现证据。若提示无法连接 X11 `:0`，请在可访问的目标机图形桌面终端重新运行，不要用提权或关闭 X11 访问控制来绕过。验收步骤见[合成预览补验与本机真实采集实施方案](../linkd-docs/report/local-capture-implementation-plan.md)。
 
 ### Linux x86_64：构建选中了旧版 Rust
 
