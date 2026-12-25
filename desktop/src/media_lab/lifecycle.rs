@@ -1,10 +1,6 @@
 #[derive(Clone, Copy)]
 pub enum Source {
     Synthetic,
-    #[allow(
-        dead_code,
-        reason = "no platform capture backend is enabled before visual validation"
-    )]
     LocalCapture,
 }
 
@@ -21,7 +17,7 @@ pub enum Phase {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[allow(
     dead_code,
-    reason = "only exercised by the selection fixture until a platform backend is enabled"
+    reason = "system picker denial is reserved for future platform selectors"
 )]
 pub enum Selection {
     Confirmed,
@@ -60,7 +56,6 @@ impl Lifecycle {
         Some(self.generation)
     }
 
-    #[allow(dead_code, reason = "reserved for the validated platform selector")]
     pub fn resolve_selection(&mut self, run: u64, result: Selection) -> SelectionEffect {
         if self.generation != run || self.phase != Phase::Selecting {
             return SelectionEffect::Ignore;

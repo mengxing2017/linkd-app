@@ -2782,7 +2782,9 @@ dependencies = [
  "libloading",
  "linkd-session-core",
  "linkd-settings-sqlite",
+ "raw-window-handle",
  "tempfile",
+ "x11rb",
 ]
 
 [[package]]

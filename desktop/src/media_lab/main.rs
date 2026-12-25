@@ -1,6 +1,8 @@
+mod capture;
 mod frames;
 mod gst;
 mod lifecycle;
+mod test_source;
 mod view;
 
 use std::process::ExitCode;
@@ -9,7 +11,7 @@ use gpui::{
     App, Bounds, QuitMode, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
 };
 
-const TITLE: &str = "LinkDisplay · 单机合成媒体试验";
+const TITLE: &str = "LinkDisplay · 单机媒体试验";
 
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);

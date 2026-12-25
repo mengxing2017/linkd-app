@@ -4,7 +4,7 @@ pub const SYNTHETIC_WIDTH: u32 = 1280;
 pub const SYNTHETIC_HEIGHT: u32 = 720;
 pub const MAX_WIDTH: u32 = 4096;
 pub const MAX_HEIGHT: u32 = 2160;
-const MAX_PACKED_BYTES: usize = 32 * 1024 * 1024;
+pub const MAX_PACKED_BYTES: usize = 32 * 1024 * 1024;
 
 pub struct Frame {
     pub run: u64,
