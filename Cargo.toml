@@ -1,5 +1,5 @@
 [workspace]
-members = ["desktop"]
+members = ["desktop", "session-core"]
 resolver = "3"
 
 [workspace.package]

@@ -2742,7 +2742,12 @@ version = "0.1.0"
 dependencies = [
  "gpui",
  "gpui_platform",
+ "linkd-session-core",
 ]
+
+[[package]]
+name = "linkd-session-core"
+version = "0.1.0"
 
 [[package]]
 name = "linktime-proc-macro"
