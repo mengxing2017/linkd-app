@@ -3,6 +3,7 @@
     windows_subsystem = "windows"
 )]
 
+mod settings;
 mod simulation;
 mod workspace;
 

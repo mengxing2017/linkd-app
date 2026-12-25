@@ -1,12 +1,16 @@
+use std::path::PathBuf;
+
 use gpui::{
     Bounds, Context, FocusHandle, IntoElement, KeyDownEvent, MouseButton, Render, Stateful,
     TitlebarOptions, WeakEntity, Window, WindowBounds, WindowHandle, WindowOptions, div,
     prelude::*, px, rgb, size,
 };
 use linkd_session_core::{Capability, CapabilityState, Failure, Grant, Phase, Reason, SubmitError};
+use linkd_settings_sqlite::{PeerPosition, SettingChange};
 
 use crate::{
     PRODUCT_NAME,
+    settings::{self, SettingsState},
     simulation::{Action, Frame, Scenario, Simulation},
 };
 
@@ -17,6 +21,8 @@ pub struct WorkspaceView {
     message: Option<&'static str>,
     preview: Option<WindowHandle<MirrorView>>,
     opening_preview: Option<Grant>,
+    settings_path: Option<PathBuf>,
+    settings: SettingsState,
 }
 
 impl WorkspaceView {
@@ -31,6 +37,21 @@ impl WorkspaceView {
             });
             true
         });
+        let settings_path = settings::app_settings_path();
+        let path = settings_path.clone();
+        let loading = cx
+            .background_executor()
+            .spawn(async move { settings::load(path) });
+        cx.spawn(async move |owner, cx| {
+            let result = loading.await;
+            cx.update(|cx| {
+                let _ = owner.update(cx, |view, cx| {
+                    view.settings = SettingsState::from_load(result);
+                    cx.notify();
+                });
+            });
+        })
+        .detach();
         Self {
             simulation: Simulation::default(),
             address: AddressInput::default(),
@@ -38,7 +59,70 @@ impl WorkspaceView {
             message: None,
             preview: None,
             opening_preview: None,
+            settings_path,
+            settings: SettingsState::Loading,
         }
+    }
+
+    fn save_setting(&mut self, change: SettingChange, cx: &mut Context<Self>) {
+        if !self.settings.begin_save(change) {
+            return;
+        }
+        let path = self.settings_path.clone();
+        let saving = cx
+            .background_executor()
+            .spawn(async move { settings::save(path, change) });
+        cx.spawn(async move |owner, cx| {
+            let result = saving.await;
+            cx.update(|cx| {
+                let _ = owner.update(cx, |view, cx| {
+                    view.settings.finish_save(result);
+                    cx.notify();
+                });
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn settings_panel(&self, cx: &Context<Self>) -> gpui::Div {
+        let current = self.settings.visible();
+        let enabled = self.settings.can_save();
+        let control = |title, selected, change| {
+            button(title, enabled, selected).when(enabled, |button| {
+                button.on_click(cx.listener(move |view, _, _, cx| view.save_setting(change, cx)))
+            })
+        };
+        card("5 · 本地设置")
+            .child(
+                row()
+                    .child("接收意图（不启动监听）")
+                    .child(control(
+                        "意图关闭",
+                        !current.receive_enabled,
+                        SettingChange::ReceiveEnabled(false),
+                    ))
+                    .child(control(
+                        "意图开启",
+                        current.receive_enabled,
+                        SettingChange::ReceiveEnabled(true),
+                    )),
+            )
+            .child(
+                row()
+                    .child("配对区模拟对端位置")
+                    .child(control(
+                        "对端在左",
+                        current.peer_position == PeerPosition::Left,
+                        SettingChange::PeerPosition(PeerPosition::Left),
+                    ))
+                    .child(control(
+                        "对端在右",
+                        current.peer_position == PeerPosition::Right,
+                        SettingChange::PeerPosition(PeerPosition::Right),
+                    )),
+            )
+            .child(self.settings.status())
     }
 
     fn submit(&mut self, cx: &mut Context<Self>) {
@@ -228,6 +312,16 @@ impl Render for WorkspaceView {
                     .text_color(rgb(0x9caec5))
                     .child("所有事件在本机进程内模拟，不连接设备、不监听网络、不采集屏幕。"),
             )
+            .when(
+                matches!(self.settings, SettingsState::Unavailable(_)),
+                |workspace| {
+                    workspace.child(
+                        div()
+                            .text_color(rgb(0xf5a3a3))
+                            .child(self.settings.status()),
+                    )
+                },
+            )
             .child(
                 card("1 · 目标与模拟场景")
                     .child(
@@ -288,19 +382,12 @@ impl Render for WorkspaceView {
                         panel.child(format!("模拟目标：{target}"))
                     })
                     .when(phase == Phase::AwaitingPairing, |panel| {
-                        panel.child(format!(
-                            "本端：{}  ·  模拟对端：{}",
-                            if state.local_confirmed {
-                                "已确认"
-                            } else {
-                                "待确认"
-                            },
-                            if state.remote_confirmed {
-                                "已确认"
-                            } else {
-                                "待确认"
-                            },
-                        ))
+                        let local = pairing_status("本端", state.local_confirmed);
+                        let remote = pairing_status("模拟对端", state.remote_confirmed);
+                        panel.child(match self.settings.visible().peer_position {
+                            PeerPosition::Left => row().child(remote).child(local),
+                            PeerPosition::Right => row().child(local).child(remote),
+                        })
                     })
                     .when_some(state.failure, |panel, failure| {
                         panel.child(
@@ -364,6 +451,7 @@ impl Render for WorkspaceView {
                         )),
                 ),
             )
+            .child(self.settings_panel(cx))
     }
 }
 
@@ -381,6 +469,11 @@ impl Render for MirrorView {
             .filter(|frame| frame.grant == self.grant);
         preview_surface(frame).size_full()
     }
+}
+
+fn pairing_status(label: &str, confirmed: bool) -> gpui::Div {
+    let status = if confirmed { "已确认" } else { "待确认" };
+    div().flex_1().child(format!("{label}：{status}"))
 }
 
 fn button(title: &'static str, enabled: bool, selected: bool) -> Stateful<gpui::Div> {
