@@ -1,5 +1,5 @@
 [workspace]
-members = ["desktop", "session-core"]
+members = ["adapters/sqlite", "desktop", "session-core"]
 resolver = "3"
 
 [workspace.package]
