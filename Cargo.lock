@@ -2778,6 +2778,8 @@ dependencies = [
  "dirs",
  "gpui",
  "gpui_platform",
+ "image",
+ "libloading",
  "linkd-session-core",
  "linkd-settings-sqlite",
  "tempfile",
